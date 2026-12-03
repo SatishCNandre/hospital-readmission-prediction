@@ -46,29 +46,51 @@ st.divider()
 st.subheader("Batch prediction for new encounters")
 st.write("Upload a CSV using the original UCI encounter columns. The `readmitted` outcome column is optional for prospective records.")
 uploaded = st.file_uploader("Upload encounter CSV", type=["csv"])
+
 if uploaded is not None:
     if not (models / "best_model.joblib").exists():
         st.error("Trained model not found. Run the training pipeline first.")
     else:
+        temp_path = None
         try:
             import tempfile
             from predict import predict_raw_csv
-            with tempfile.NamedTemporaryFile(delete=False, suffix=".csv") as tmp:
+
+            with tempfile.NamedTemporaryFile(
+                delete=False, suffix=".csv"
+            ) as tmp:
                 tmp.write(uploaded.getvalue())
                 temp_path = tmp.name
-            predictions = predict_raw_csv(temp_path, str(models / "best_model.joblib"))
-            Path(temp_path).unlink(missing_ok=True)
-            st.success(f"Generated predictions for {len(predictions):,} encounters.")
+
+            predictions = predict_raw_csv(
+                temp_path,
+                str(models / "best_model.joblib")
+            )
+
+            st.success(
+                f"Generated predictions for {len(predictions):,} encounters."
+            )
             st.dataframe(predictions.head(100), use_container_width=True)
+
             st.download_button(
                 "Download predictions CSV",
                 data=predictions.to_csv(index=False).encode("utf-8"),
                 file_name="hospital_readmission_predictions.csv",
                 mime="text/csv"
             )
+
         except Exception as exc:
             st.error(f"Could not process this file: {exc}")
-            st.caption("Check that the uploaded CSV contains the original UCI dataset columns, including age, admission details, diagnoses and medication fields.")
+            st.caption(
+                "Check that the uploaded CSV contains the original "
+                "UCI dataset columns, including age, admission details, "
+                "diagnoses and medication fields."
+            )
+
+        finally:
+            if temp_path and Path(temp_path).exists():
+                Path(temp_path).unlink()
+
 
 st.divider()
 st.caption("Educational/research prototype only. It is not a clinically validated decision-support tool and must not be used to make patient-care decisions.")
